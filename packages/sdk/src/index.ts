@@ -59,9 +59,11 @@ export type {
   WhatsAppBroadcast,
   WhatsAppConversation,
   WhatsAppConversationStatus,
+  WhatsAppMediaSend,
   WhatsAppMessage,
   WhatsAppTemplate,
   WhatsAppTemplateSend,
+  WhatsAppTextSend,
   WorkspaceRef,
 } from './models.js'
 export {

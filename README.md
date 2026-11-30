@@ -165,6 +165,8 @@ steel zap waiting                                         # fila: sem responsáv
 steel zap waiting --team <id> --connection <id>
 steel zap templates                                       # aprovados; --status todos
 steel zap send --template boas_vindas --to 5511999990000 --var 1=Ana
+steel zap send --text "Olá, Ana!" --conversation <id>   # texto livre (Meta: até 24 h após o cliente)
+steel zap send --media https://exemplo.com/proposta.pdf --file-name proposta.pdf --to 5511999990000
 steel zap broadcast status <id>
 ```
 
@@ -194,7 +196,10 @@ steel zap broadcast status <id>
   erro; a resposta lista cada linha.
 - `steel zap send`: variáveis do corpo como `--var 1=Ana` (ou
   `--var nome=Ana`), do cabeçalho como `--var header.1=valor`. Em vez de
-  `--to`, use `--contact <id>` ou `--conversation <id>`.
+  `--to`, use `--contact <id>` (com `--connection`) ou `--conversation <id>`.
+- `steel zap send --text` e `--media` (URL https; `--type`, `--caption`,
+  `--file-name`) não usam template; use só um entre `--template`, `--text` e
+  `--media`.
 
 ## Webhooks na sua máquina
 
@@ -383,7 +388,8 @@ timestamps a mais de 5 minutos do relógio local (ajuste com
 
 Os módulos têm atalhos tipados: `steel.servicedesk.tickets.list()`,
 `steel.servicedesk.phases({ ticketType })`, `steel.crm.leads.import(csv)`,
-`steel.whatsapp.conversations.waiting()`, `steel.whatsapp.sendTemplate(...)`
+`steel.whatsapp.conversations.waiting()`, `steel.whatsapp.sendTemplate(...)`,
+`steel.whatsapp.sendText(...)`, `steel.whatsapp.sendMedia(...)`
 e o `collectAll(...)` para percorrer todas as páginas de uma lista.
 
 O SDK também expõe `steel.webhooks` (catálogo, endpoints, entregas,

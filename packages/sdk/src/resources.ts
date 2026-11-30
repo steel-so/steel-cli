@@ -14,9 +14,11 @@ import type {
   SdTicketMessage,
   WhatsAppBroadcast,
   WhatsAppConversation,
+  WhatsAppMediaSend,
   WhatsAppMessage,
   WhatsAppTemplate,
   WhatsAppTemplateSend,
+  WhatsAppTextSend,
 } from './models.js'
 import { type SteelResult, settle } from './result.js'
 
@@ -148,6 +150,16 @@ export function whatsappResource(api: Client<paths>) {
     sendTemplate: (body: WhatsAppTemplateSend) =>
       settle<WhatsAppMessage>(
         api.POST('/api/v1/whatsapp/messages/template', { body }),
+      ),
+    /** Free text; Meta connections only accept it within 24 h of the customer's last message. */
+    sendText: (body: WhatsAppTextSend) =>
+      settle<WhatsAppMessage>(
+        api.POST('/api/v1/whatsapp/messages/text', { body }),
+      ),
+    /** An image, audio, video or document by public https URL. Same rules as `sendText`. */
+    sendMedia: (body: WhatsAppMediaSend) =>
+      settle<WhatsAppMessage>(
+        api.POST('/api/v1/whatsapp/messages/media', { body }),
       ),
     conversations: {
       /**

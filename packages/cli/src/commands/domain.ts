@@ -238,8 +238,22 @@ export function registerDomainCommands(program: Command, run: Run): void {
   confirmable(
     zapCommand
       .command('send')
-      .description('Envia um template aprovado')
+      .description('Envia um template aprovado, um texto ou um arquivo')
       .option('--template <nome>', 'nome do template')
+      .option(
+        '--text <mensagem>',
+        'texto livre (Meta: só até 24 h depois da última mensagem do cliente)',
+      )
+      .option(
+        '--media <url>',
+        'URL https pública de uma imagem, áudio, vídeo ou documento',
+      )
+      .option(
+        '--type <tipo>',
+        'imagem, audio, video ou documento (com --media; padrão: pela extensão)',
+      )
+      .option('--caption <legenda>', 'legenda do arquivo (com --media)')
+      .option('--file-name <nome>', 'nome exibido do documento (com --media)')
       .option('--to <número>', 'número com DDI e DDD, ex.: 5511999990000')
       .option('--contact <id>', 'contato do Steel, em vez de --to')
       .option('--conversation <id>', 'conversa existente, em vez de --to')
@@ -253,7 +267,7 @@ export function registerDomainCommands(program: Command, run: Run): void {
   )
     .addHelpText(
       'after',
-      '\nExemplo:\n  steel zap send --template boas_vindas --to 5511999990000 --var 1=Ana --yes\n',
+      '\nExemplos:\n  steel zap send --template boas_vindas --to 5511999990000 --var 1=Ana --yes\n  steel zap send --text "Olá, Ana!" --conversation <id> --yes\n  steel zap send --media https://exemplo.com/proposta.pdf --file-name proposta.pdf --to 5511999990000 --yes\n',
     )
     .action(run((ctx, _, options) => zap.send(ctx, options)))
 

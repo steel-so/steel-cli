@@ -297,6 +297,91 @@ describe('steel zap send', () => {
     expect(conversation.out()).toContain('enviado para a conversa cv_9')
   })
 
+  it('sends free text to a number without touching templates', async () => {
+    const h = await domainHarness()
+    h.reply(ok(message, 201))
+
+    const code = await h.run(
+      'zap',
+      'send',
+      '--text',
+      'Olá, Ana!',
+      '--to',
+      '+55 11 99999-0000',
+    )
+
+    expect(code).toBe(0)
+    expect(h.requests).toHaveLength(1)
+    expect(path(h.requests[0])).toBe('POST /api/v1/whatsapp/messages/text')
+    expect(await h.requests[0]?.json()).toEqual({
+      to: '5511999990000',
+      text: 'Olá, Ana!',
+    })
+  })
+
+  it('sends media by URL, inferring the type from the extension', async () => {
+    const h = await domainHarness()
+    h.reply(ok(message, 201), ok(message, 201))
+
+    await h.run(
+      'zap',
+      'send',
+      '--media',
+      'https://example.com/foto.png',
+      '--caption',
+      'Veja',
+      '--conversation',
+      'cv_9',
+    )
+    await h.run(
+      'zap',
+      'send',
+      '--media',
+      'https://example.com/proposta.pdf',
+      '--file-name',
+      'proposta.pdf',
+      '--conversation',
+      'cv_9',
+    )
+
+    expect(path(h.requests[0])).toBe('POST /api/v1/whatsapp/messages/media')
+    expect(await h.requests[0]?.json()).toEqual({
+      conversationId: 'cv_9',
+      type: 'IMAGE',
+      mediaUrl: 'https://example.com/foto.png',
+      caption: 'Veja',
+    })
+    expect(await h.requests[1]?.json()).toEqual({
+      conversationId: 'cv_9',
+      type: 'DOCUMENT',
+      mediaUrl: 'https://example.com/proposta.pdf',
+      fileName: 'proposta.pdf',
+    })
+  })
+
+  it('rejects mixing modes, empty text and non-https media', async () => {
+    const mixed = await domainHarness()
+    expect(
+      await mixed.run('zap', 'send', '--text', 'a', '--template', 'b'),
+    ).toBe(2)
+    const empty = await domainHarness()
+    expect(
+      await empty.run('zap', 'send', '--text', ' ', '--to', '5511999990000'),
+    ).toBe(2)
+    const http = await domainHarness()
+    expect(
+      await http.run(
+        'zap',
+        'send',
+        '--media',
+        'http://example.com/a.png',
+        '--to',
+        '5511999990000',
+      ),
+    ).toBe(2)
+    expect(mixed.requests).toHaveLength(0)
+  })
+
   it('asks for the template, number, variables and confirmation', async () => {
     const h = await domainHarness({
       answers: [

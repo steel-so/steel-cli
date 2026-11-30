@@ -122,6 +122,8 @@ describe('domain resources', () => {
     const { steel, calls } = client(
       ok({ items: [], nextCursor: null }),
       ok({ id: 'msg1' }, 201),
+      ok({ id: 'msg2' }, 201),
+      ok({ id: 'msg3' }, 201),
       ok({ id: 'b1' }),
     )
 
@@ -131,11 +133,19 @@ describe('domain resources', () => {
       language: 'pt_BR',
       to: '5511999990000',
     })
+    await steel.whatsapp.sendText({ to: '+5511999990000', text: 'Olá' })
+    await steel.whatsapp.sendMedia({
+      conversationId: 'cv1',
+      type: 'IMAGE',
+      mediaUrl: 'https://example.com/a.png',
+    })
     await steel.whatsapp.broadcast('b1')
 
     expect(calls.map((call) => new URL(call.url).pathname)).toEqual([
       '/api/v1/whatsapp/templates',
       '/api/v1/whatsapp/messages/template',
+      '/api/v1/whatsapp/messages/text',
+      '/api/v1/whatsapp/messages/media',
       '/api/v1/whatsapp/broadcasts/b1',
     ])
   })

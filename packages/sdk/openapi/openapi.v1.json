@@ -3042,6 +3042,254 @@
           }
         ]
       }
+    },
+    "/api/v1/whatsapp/messages/text": {
+      "post": {
+        "tags": [
+          "Comunicação"
+        ],
+        "summary": "Enviar texto",
+        "operationId": "sendText",
+        "description": "Envia uma mensagem de texto livre. Destino: numa conversa (`conversationId`), para um contato por uma conexão (`contactId` + `connectionId`) ou para um número (`to`, E.164: acha ou cria o contato; sem `connectionId`, usa a única conexão do workspace). Contato e número usam a conversa aberta do contato ou abrem uma. Na API oficial da Meta o texto só é aceito até 24 horas depois da última mensagem do cliente (fora disso, `WHATSAPP_SESSION_WINDOW_CLOSED`: envie um template); conexões Z-API não têm essa janela. Recusa contatos descadastrados (LGPD) e conversas que a IA está atendendo. Consome o limite mensal de mensagens e o de envio por conexão (20/min). Escopo **`api:write`**. Roda com as permissões do dono do token. Auditado com `source: api`.\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por token e por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "conversationId": {
+                    "description": "Conversa existente. Ou informe `contactId` + `connectionId`, ou `to`.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "contactId": {
+                    "description": "Contato. Com `connectionId`, usa a conversa aberta do contato ou abre uma.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "to": {
+                    "description": "Número em E.164 (`+5511999990000`). Acha ou cria o contato e a conversa. `connectionId` é opcional: sem ele, usa a única conexão do workspace.",
+                    "example": "+5511999990000",
+                    "type": "string",
+                    "pattern": "^\\+?[1-9]\\d{7,14}$"
+                  },
+                  "connectionId": {
+                    "description": "Conexão que envia.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "description": "Texto da mensagem (até 4096 caracteres)."
+                  },
+                  "replyToMessageId": {
+                    "description": "Mensagem da conversa que esta responde (citação).",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Mensagem enviada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WhatsAppMessage"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "402": {
+            "$ref": "#/components/responses/402_WHATSAPP_CONVERSATION_LIMIT_REACHED_WHATSAPP_MESSAGE_LIMIT_REACHED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_API_TOKEN_SCOPE_REQUIRED_API_TOKEN_MODULE_NOT_ALLOWED_2"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_WHATSAPP_CONNECTION_NOT_FOUND_WHATSAPP_CONTACT_NOT_FOUND_WHATSAPP_CONVERSATION_NOT_FOUND"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_WHATSAPP_CONVERSATION_AI_HANDLING"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR_WHATSAPP_CONTACT_OPTED_OUT_WHATSAPP_SESSION_WINDOW_CLOSED"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED_2"
+          },
+          "502": {
+            "$ref": "#/components/responses/502_WHATSAPP_PROVIDER_ERROR"
+          }
+        },
+        "security": [
+          {
+            "personalToken": []
+          }
+        ]
+      }
+    },
+    "/api/v1/whatsapp/messages/media": {
+      "post": {
+        "tags": [
+          "Comunicação"
+        ],
+        "summary": "Enviar mídia",
+        "operationId": "sendMedia",
+        "description": "Envia uma imagem, áudio, vídeo ou documento a partir de uma URL https pública (`mediaUrl`), com legenda opcional (`caption`) e, em documentos, `fileName`. Destino: numa conversa (`conversationId`), para um contato por uma conexão (`contactId` + `connectionId`) ou para um número (`to`, E.164: acha ou cria o contato; sem `connectionId`, usa a única conexão do workspace). Contato e número usam a conversa aberta do contato ou abrem uma. Valem a mesma janela de 24 horas, as mesmas recusas e os mesmos limites do envio de texto. Escopo **`api:write`**. Roda com as permissões do dono do token. Auditado com `source: api`.\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por token e por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "conversationId": {
+                    "description": "Conversa existente. Ou informe `contactId` + `connectionId`, ou `to`.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "contactId": {
+                    "description": "Contato. Com `connectionId`, usa a conversa aberta do contato ou abre uma.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "to": {
+                    "description": "Número em E.164 (`+5511999990000`). Acha ou cria o contato e a conversa. `connectionId` é opcional: sem ele, usa a única conexão do workspace.",
+                    "example": "+5511999990000",
+                    "type": "string",
+                    "pattern": "^\\+?[1-9]\\d{7,14}$"
+                  },
+                  "connectionId": {
+                    "description": "Conexão que envia.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "IMAGE",
+                      "AUDIO",
+                      "VIDEO",
+                      "DOCUMENT"
+                    ],
+                    "description": "Tipo do arquivo."
+                  },
+                  "mediaUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "URL https pública do arquivo. O WhatsApp baixa dela na hora do envio."
+                  },
+                  "caption": {
+                    "description": "Legenda (imagem, vídeo e documento).",
+                    "type": "string",
+                    "maxLength": 1024
+                  },
+                  "fileName": {
+                    "description": "Nome exibido do documento.",
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "replyToMessageId": {
+                    "description": "Mensagem da conversa que esta responde (citação).",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "type",
+                  "mediaUrl"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Mensagem enviada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WhatsAppMessage"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "402": {
+            "$ref": "#/components/responses/402_WHATSAPP_CONVERSATION_LIMIT_REACHED_WHATSAPP_MESSAGE_LIMIT_REACHED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_API_TOKEN_SCOPE_REQUIRED_API_TOKEN_MODULE_NOT_ALLOWED_2"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_WHATSAPP_CONNECTION_NOT_FOUND_WHATSAPP_CONTACT_NOT_FOUND_WHATSAPP_CONVERSATION_NOT_FOUND"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_WHATSAPP_CONVERSATION_AI_HANDLING"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR_WHATSAPP_CONTACT_OPTED_OUT_WHATSAPP_SESSION_WINDOW_CLOSED"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED_2"
+          },
+          "502": {
+            "$ref": "#/components/responses/502_WHATSAPP_PROVIDER_ERROR"
+          }
+        },
+        "security": [
+          {
+            "personalToken": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -4923,6 +5171,71 @@
                   "message": "Falha ao comunicar com o provedor do WhatsApp",
                   "error": {
                     "code": "WHATSAPP_PROVIDER_ERROR"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "422_VALIDATION_ERROR_WHATSAPP_CONTACT_OPTED_OUT_WHATSAPP_SESSION_WINDOW_CLOSED": {
+        "description": "Dados inválidos: `VALIDATION_ERROR`, `WHATSAPP_CONTACT_OPTED_OUT`, `WHATSAPP_SESSION_WINDOW_CLOSED`",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            },
+            "examples": {
+              "VALIDATION_ERROR": {
+                "summary": "VALIDATION_ERROR — Corpo inválido ou JSON malformado",
+                "value": {
+                  "success": false,
+                  "statusCode": 422,
+                  "message": "Dados inválidos",
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "details": [
+                      {
+                        "code": "too_small",
+                        "path": [
+                          "name"
+                        ],
+                        "message": "Nome deve ter ao menos 2 caracteres"
+                      }
+                    ]
+                  }
+                }
+              },
+              "VALIDATION_ERROR_2": {
+                "summary": "VALIDATION_ERROR — Envio para `to` sem `connectionId` e nenhuma ou mais de uma conexão possível",
+                "value": {
+                  "success": false,
+                  "statusCode": 422,
+                  "message": "O workspace tem mais de uma conexão do WhatsApp: informe connectionId.",
+                  "error": {
+                    "code": "VALIDATION_ERROR"
+                  }
+                }
+              },
+              "WHATSAPP_SESSION_WINDOW_CLOSED": {
+                "summary": "WHATSAPP_SESSION_WINDOW_CLOSED — Conexão Meta e o cliente não escreveu nas últimas 24 horas: envie um template",
+                "value": {
+                  "success": false,
+                  "statusCode": 422,
+                  "message": "Fora da janela de 24 h do WhatsApp (API oficial da Meta): texto livre não é permitido. Envie um modelo aprovado.",
+                  "error": {
+                    "code": "WHATSAPP_SESSION_WINDOW_CLOSED"
+                  }
+                }
+              },
+              "WHATSAPP_CONTACT_OPTED_OUT": {
+                "summary": "WHATSAPP_CONTACT_OPTED_OUT — O contato pediu para não receber mensagens (LGPD)",
+                "value": {
+                  "success": false,
+                  "statusCode": 422,
+                  "message": "Este contato pediu para não receber mensagens (LGPD): mensagens automáticas não são enviadas a ele. Se for o caso, responda manualmente pela conversa no Steel.",
+                  "error": {
+                    "code": "WHATSAPP_CONTACT_OPTED_OUT"
                   }
                 }
               }

@@ -595,6 +595,30 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/whatsapp/messages/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar mídia
+         * @description Envia uma imagem, áudio, vídeo ou documento a partir de uma URL https pública (`mediaUrl`), com legenda opcional (`caption`) e, em documentos, `fileName`. Destino: numa conversa (`conversationId`), para um contato por uma conexão (`contactId` + `connectionId`) ou para um número (`to`, E.164: acha ou cria o contato; sem `connectionId`, usa a única conexão do workspace). Contato e número usam a conversa aberta do contato ou abrem uma. Valem a mesma janela de 24 horas, as mesmas recusas e os mesmos limites do envio de texto. Escopo **`api:write`**. Roda com as permissões do dono do token. Auditado com `source: api`.
+         *
+         *     Exige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.
+         *
+         *     Rate limit por token e por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.
+         */
+        post: operations["sendMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/whatsapp/messages/template": {
         parameters: {
             query?: never;
@@ -613,6 +637,30 @@ export type paths = {
          *     Rate limit por token e por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.
          */
         post: operations["sendTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp/messages/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar texto
+         * @description Envia uma mensagem de texto livre. Destino: numa conversa (`conversationId`), para um contato por uma conexão (`contactId` + `connectionId`) ou para um número (`to`, E.164: acha ou cria o contato; sem `connectionId`, usa a única conexão do workspace). Contato e número usam a conversa aberta do contato ou abrem uma. Na API oficial da Meta o texto só é aceito até 24 horas depois da última mensagem do cliente (fora disso, `WHATSAPP_SESSION_WINDOW_CLOSED`: envie um template); conexões Z-API não têm essa janela. Recusa contatos descadastrados (LGPD) e conversas que a IA está atendendo. Consome o limite mensal de mensagens e o de envio por conexão (20/min). Escopo **`api:write`**. Roda com as permissões do dono do token. Auditado com `source: api`.
+         *
+         *     Exige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.
+         *
+         *     Rate limit por token e por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.
+         */
+        post: operations["sendText"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1900,6 +1948,15 @@ export type components = {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description Dados inválidos: `VALIDATION_ERROR`, `WHATSAPP_CONTACT_OPTED_OUT`, `WHATSAPP_SESSION_WINDOW_CLOSED` */
+        "422_VALIDATION_ERROR_WHATSAPP_CONTACT_OPTED_OUT_WHATSAPP_SESSION_WINDOW_CLOSED": {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
         /** @description Aguardando confirmação: `AUTHORIZATION_PENDING` */
         "428_AUTHORIZATION_PENDING": {
             headers: {
@@ -2982,6 +3039,68 @@ export interface operations {
             429: components["responses"]["429_RATE_LIMITED"];
         };
     };
+    sendMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Legenda (imagem, vídeo e documento). */
+                    caption?: string;
+                    /** @description Conexão que envia. */
+                    connectionId?: string;
+                    /** @description Contato. Com `connectionId`, usa a conversa aberta do contato ou abre uma. */
+                    contactId?: string;
+                    /** @description Conversa existente. Ou informe `contactId` + `connectionId`, ou `to`. */
+                    conversationId?: string;
+                    /** @description Nome exibido do documento. */
+                    fileName?: string;
+                    /**
+                     * Format: uri
+                     * @description URL https pública do arquivo. O WhatsApp baixa dela na hora do envio.
+                     */
+                    mediaUrl: string;
+                    /** @description Mensagem da conversa que esta responde (citação). */
+                    replyToMessageId?: string;
+                    /**
+                     * @description Número em E.164 (`+5511999990000`). Acha ou cria o contato e a conversa. `connectionId` é opcional: sem ele, usa a única conexão do workspace.
+                     * @example +5511999990000
+                     */
+                    to?: string;
+                    /**
+                     * @description Tipo do arquivo.
+                     * @enum {string}
+                     */
+                    type: "IMAGE" | "AUDIO" | "VIDEO" | "DOCUMENT";
+                };
+            };
+        };
+        responses: {
+            /** @description Mensagem enviada. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["WhatsAppMessage"];
+                    };
+                };
+            };
+            401: components["responses"]["401_UNAUTHORIZED"];
+            402: components["responses"]["402_WHATSAPP_CONVERSATION_LIMIT_REACHED_WHATSAPP_MESSAGE_LIMIT_REACHED"];
+            403: components["responses"]["403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_API_TOKEN_SCOPE_REQUIRED_API_TOKEN_MODULE_NOT_ALLOWED_2"];
+            404: components["responses"]["404_WHATSAPP_CONNECTION_NOT_FOUND_WHATSAPP_CONTACT_NOT_FOUND_WHATSAPP_CONVERSATION_NOT_FOUND"];
+            409: components["responses"]["409_WHATSAPP_CONVERSATION_AI_HANDLING"];
+            422: components["responses"]["422_VALIDATION_ERROR_WHATSAPP_CONTACT_OPTED_OUT_WHATSAPP_SESSION_WINDOW_CLOSED"];
+            429: components["responses"]["429_RATE_LIMITED_2"];
+            502: components["responses"]["502_WHATSAPP_PROVIDER_ERROR"];
+        };
+    };
     sendTemplate: {
         parameters: {
             query?: never;
@@ -3029,6 +3148,56 @@ export interface operations {
             404: components["responses"]["404_WHATSAPP_CONNECTION_NOT_FOUND_WHATSAPP_CONTACT_NOT_FOUND_WHATSAPP_CONVERSATION_NOT_FOUND"];
             409: components["responses"]["409_WHATSAPP_CONVERSATION_AI_HANDLING"];
             422: components["responses"]["422_VALIDATION_ERROR_4"];
+            429: components["responses"]["429_RATE_LIMITED_2"];
+            502: components["responses"]["502_WHATSAPP_PROVIDER_ERROR"];
+        };
+    };
+    sendText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Conexão que envia. */
+                    connectionId?: string;
+                    /** @description Contato. Com `connectionId`, usa a conversa aberta do contato ou abre uma. */
+                    contactId?: string;
+                    /** @description Conversa existente. Ou informe `contactId` + `connectionId`, ou `to`. */
+                    conversationId?: string;
+                    /** @description Mensagem da conversa que esta responde (citação). */
+                    replyToMessageId?: string;
+                    /** @description Texto da mensagem (até 4096 caracteres). */
+                    text: string;
+                    /**
+                     * @description Número em E.164 (`+5511999990000`). Acha ou cria o contato e a conversa. `connectionId` é opcional: sem ele, usa a única conexão do workspace.
+                     * @example +5511999990000
+                     */
+                    to?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Mensagem enviada. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope"] & {
+                        data?: components["schemas"]["WhatsAppMessage"];
+                    };
+                };
+            };
+            401: components["responses"]["401_UNAUTHORIZED"];
+            402: components["responses"]["402_WHATSAPP_CONVERSATION_LIMIT_REACHED_WHATSAPP_MESSAGE_LIMIT_REACHED"];
+            403: components["responses"]["403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_API_TOKEN_SCOPE_REQUIRED_API_TOKEN_MODULE_NOT_ALLOWED_2"];
+            404: components["responses"]["404_WHATSAPP_CONNECTION_NOT_FOUND_WHATSAPP_CONTACT_NOT_FOUND_WHATSAPP_CONVERSATION_NOT_FOUND"];
+            409: components["responses"]["409_WHATSAPP_CONVERSATION_AI_HANDLING"];
+            422: components["responses"]["422_VALIDATION_ERROR_WHATSAPP_CONTACT_OPTED_OUT_WHATSAPP_SESSION_WINDOW_CLOSED"];
             429: components["responses"]["429_RATE_LIMITED_2"];
             502: components["responses"]["502_WHATSAPP_PROVIDER_ERROR"];
         };

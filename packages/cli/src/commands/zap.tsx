@@ -1,5 +1,6 @@
 import type {
   WhatsAppConversation,
+  WhatsAppMediaSend,
   WhatsAppTemplate,
   WhatsAppTemplateSend,
 } from '@steel-so/sdk'
@@ -261,6 +262,11 @@ export async function waiting(ctx: Context, options: WaitingOptions) {
 
 export interface SendOptions {
   template?: string
+  text?: string
+  media?: string
+  type?: string
+  caption?: string
+  fileName?: string
   to?: string
   contact?: string
   conversation?: string
@@ -323,11 +329,155 @@ async function pickTemplate(
   return candidates.find((template) => template.id === id) ?? first
 }
 
+const MEDIA_TYPES: Record<string, WhatsAppMediaSend['type']> = {
+  imagem: 'IMAGE',
+  audio: 'AUDIO',
+  áudio: 'AUDIO',
+  video: 'VIDEO',
+  vídeo: 'VIDEO',
+  documento: 'DOCUMENT',
+}
+
+const MEDIA_EXTENSIONS: Record<string, WhatsAppMediaSend['type']> = {
+  jpg: 'IMAGE',
+  jpeg: 'IMAGE',
+  png: 'IMAGE',
+  webp: 'IMAGE',
+  mp3: 'AUDIO',
+  ogg: 'AUDIO',
+  opus: 'AUDIO',
+  m4a: 'AUDIO',
+  mp4: 'VIDEO',
+  '3gp': 'VIDEO',
+}
+
+/** `--type`, or the type the URL's extension suggests (anything else is a document). */
+function mediaType(url: string, type: string | undefined) {
+  if (type) {
+    const found = MEDIA_TYPES[type.toLowerCase()]
+    if (!found) {
+      throw usageError(
+        `Tipo de arquivo inválido: ${type}.`,
+        'Use --type imagem, audio, video ou documento.',
+      )
+    }
+    return found
+  }
+  const extension = new URL(url).pathname.split('.').pop()?.toLowerCase() ?? ''
+  return MEDIA_EXTENSIONS[extension] ?? 'DOCUMENT'
+}
+
+function parseMediaUrl(input: string): string {
+  try {
+    const url = new URL(input)
+    if (url.protocol === 'https:') return url.toString()
+  } catch {
+    // falls through to the usage error
+  }
+  throw usageError(
+    `URL inválida: ${input}`,
+    'Use --media com uma URL https pública do arquivo.',
+  )
+}
+
+/** `steel zap send --text` / `--media`: free-form messages, no template. */
+async function sendFreeForm(ctx: Context, options: SendOptions) {
+  if (options.var?.length || options.language) {
+    throw usageError('--var e --language são só do envio de template.')
+  }
+  const target = await ctx.authTarget()
+  const zap = ctx.client(target, target.token).whatsapp
+
+  const destination =
+    options.conversation || options.contact
+      ? undefined
+      : normalizePhone(
+          await required(
+            ctx,
+            options.to,
+            '--to',
+            () =>
+              ctx.prompt.text('Número de destino (com DDI e DDD)', {
+                required: true,
+              }),
+            'Use --to 5511999990000 (ou --contact/--conversation).',
+          ),
+        )
+  if (options.contact && !options.connection) {
+    throw usageError(
+      '--contact precisa de --connection.',
+      'Veja as conexões no aplicativo, em Comunicação › Conexões.',
+    )
+  }
+  const route = {
+    ...(options.conversation ? { conversationId: options.conversation } : {}),
+    ...(options.contact ? { contactId: options.contact } : {}),
+    ...(destination ? { to: destination } : {}),
+    ...(options.connection && !options.conversation
+      ? { connectionId: options.connection }
+      : {}),
+  }
+  const who = destination
+    ? `+${destination}`
+    : options.contact
+      ? `o contato ${options.contact}`
+      : `a conversa ${options.conversation}`
+
+  let message: Awaited<ReturnType<typeof zap.sendText>>
+  let what: string
+  if (options.media) {
+    const mediaUrl = parseMediaUrl(options.media)
+    const type = mediaType(mediaUrl, options.type)
+    await confirmWrite(ctx, options.yes, `Enviar ${mediaUrl} para ${who}?`)
+    message = await zap.sendMedia({
+      ...route,
+      type,
+      mediaUrl,
+      ...(options.caption ? { caption: options.caption } : {}),
+      ...(options.fileName ? { fileName: options.fileName } : {}),
+    })
+    what = 'Arquivo'
+  } else {
+    const text = options.text as string
+    await confirmWrite(ctx, options.yes, `Enviar a mensagem para ${who}?`)
+    message = await zap.sendText({ ...route, text })
+    what = 'Mensagem'
+  }
+  const sent = unwrap(message, target)
+  if (ctx.json) {
+    ctx.printJson(sent)
+    return
+  }
+  ctx.render(
+    <>
+      <Success>
+        {what} enviado para {who}.
+      </Success>
+      <Hint>
+        Mensagem {sent.id} · conversa {sent.conversationId} · status{' '}
+        {sent.status.toLowerCase()}
+      </Hint>
+    </>,
+  )
+}
+
 export async function send(ctx: Context, options: SendOptions) {
-  const values = parseVars(options.var)
+  const modes = [options.template, options.text, options.media].filter(
+    (mode) => mode !== undefined,
+  )
+  if (modes.length > 1) {
+    throw usageError('Use só um entre --template, --text e --media.')
+  }
   if (options.contact && options.conversation) {
     throw usageError('Use --contact ou --conversation, não os dois.')
   }
+  if (options.text !== undefined || options.media !== undefined) {
+    if (options.text !== undefined && options.text.trim() === '') {
+      throw usageError('A mensagem (--text) não pode ser vazia.')
+    }
+    return sendFreeForm(ctx, options)
+  }
+  const values = parseVars(options.var)
   const target = await ctx.authTarget()
   const zap = ctx.client(target, target.token).whatsapp
   const approved = (
